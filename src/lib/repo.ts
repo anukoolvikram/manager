@@ -97,7 +97,33 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return p;
 }
 
-function commit(next: AppData, extra: Item[] = []): Promise<void> {
+/**
+ * A weekly goal is done exactly when it has tasks and all of them are done.
+ * It can't be ticked off by hand, so its status always follows its tasks.
+ */
+function syncWeeklyStatus(d: AppData): AppData {
+  const counts = new Map<string, { total: number; done: number }>();
+  for (const t of d.tasks) {
+    if (!t.weekly_goal_id) continue;
+    const c = counts.get(t.weekly_goal_id) ?? { total: 0, done: 0 };
+    c.total++;
+    if (t.is_completed) c.done++;
+    counts.set(t.weekly_goal_id, c);
+  }
+  const statusOf = (id: string): SubGoalStatus => {
+    const c = counts.get(id);
+    return c && c.total > 0 && c.done === c.total ? "completed" : "active";
+  };
+  if (d.weeklyGoals.every((w) => w.status === statusOf(w.id))) return d;
+  const t0 = now();
+  return {
+    ...d,
+    weeklyGoals: patch(d.weeklyGoals, (w) => w.status !== statusOf(w.id), (w) => ({ ...w, status: statusOf(w.id), updated_at: t0 })),
+  };
+}
+
+function commit(nextRaw: AppData, extra: Item[] = []): Promise<void> {
+  const next = syncWeeklyStatus(nextRaw);
   const { put, del } = diff(get(), next);
   engine!.set(next);
   put.push(...extra);
@@ -105,7 +131,8 @@ function commit(next: AppData, extra: Item[] = []): Promise<void> {
   return enqueue(() => unwrap(A.save(put, del)));
 }
 
-function commitAll(next: AppData): Promise<void> {
+function commitAll(nextRaw: AppData): Promise<void> {
+  const next = syncWeeklyStatus(nextRaw);
   engine!.set(next);
   return enqueue(() => unwrap(A.replaceAll(toItems(next))));
 }
@@ -144,6 +171,12 @@ const byId = (id: string) => (x: { id: string }) => x.id === id;
 
 function assertMain(d: AppData, id: string) {
   find(d.mainGoals, id, "Choose an existing main goal");
+}
+
+/** Keeps only resources that exist, without duplicates. */
+function existingResources(d: AppData, ids: string[]): string[] {
+  const known = new Set(d.resources.map((r) => r.id));
+  return [...new Set(ids)].filter((id) => known.has(id));
 }
 
 function assertLink(list: { id: string; main_goal_id: string }[], id: string | null, mainId: string, what: string) {
@@ -222,7 +255,14 @@ export async function createMonthlyGoal(input: MonthlyGoalInput): Promise<Monthl
   const v = parse(monthlyGoalInputSchema, input);
   const d = get();
   assertMain(d, v.main_goal_id);
-  const g: MonthlyGoal = { id: uid(), ...v, status: "active", is_sample: false, ...stamps() };
+  const g: MonthlyGoal = {
+    id: uid(),
+    ...v,
+    resource_ids: existingResources(d, v.resource_ids),
+    status: "active",
+    is_sample: false,
+    ...stamps(),
+  };
   await commit({ ...d, monthlyGoals: [...d.monthlyGoals, g] });
   return g;
 }
@@ -234,7 +274,13 @@ export async function updateMonthlyGoal(id: string, input: MonthlyGoalInput) {
   if (cur.main_goal_id !== v.main_goal_id) throw new InputError("A monthly goal cannot move to a different main goal");
   await commit({
     ...d,
-    monthlyGoals: patch(d.monthlyGoals, byId(id), (g) => ({ ...g, ...v, is_sample: false, updated_at: now() })),
+    monthlyGoals: patch(d.monthlyGoals, byId(id), (g) => ({
+      ...g,
+      ...v,
+      resource_ids: existingResources(d, v.resource_ids),
+      is_sample: false,
+      updated_at: now(),
+    })),
   });
 }
 
@@ -269,6 +315,7 @@ function weeklyFields(d: AppData, v: WeeklyGoalInput) {
     description: v.description,
     week_start_date: start,
     week_end_date: end,
+    resource_ids: existingResources(d, v.resource_ids),
   };
 }
 
@@ -292,12 +339,6 @@ export async function updateWeeklyGoal(id: string, input: WeeklyGoalInput) {
   });
 }
 
-export async function setWeeklyGoalStatus(id: string, status: SubGoalStatus) {
-  const d = get();
-  find(d.weeklyGoals, id, "Weekly goal no longer exists");
-  await commit({ ...d, weeklyGoals: patch(d.weeklyGoals, byId(id), (g) => ({ ...g, status, updated_at: now() })) });
-}
-
 /** Linked tasks are kept and unlinked. */
 export async function deleteWeeklyGoal(id: string) {
   const d = get();
@@ -316,6 +357,10 @@ function taskFields(d: AppData, input: TaskInput) {
   assertLink(d.weeklyGoals, v.weekly_goal_id, v.main_goal_id, "weekly goal");
   assertLink(d.monthlyGoals, v.monthly_goal_id, v.main_goal_id, "monthly goal");
   if (v.resource_id) find(d.resources, v.resource_id, "The selected resource no longer exists");
+  // A weekly task belongs to a whole week: store the week's first day, no time.
+  if (v.schedule === "week") {
+    return { ...v, scheduled_date: weekBounds(v.scheduled_date, d.settings.week_starts_on).start, scheduled_time: null };
+  }
   return v;
 }
 
@@ -361,13 +406,14 @@ export async function rescheduleTask(id: string, date: string, time?: string | n
     scheduled_time: time ?? null,
   });
   const d = get();
-  find(d.tasks, id, "Task no longer exists");
+  const cur = find(d.tasks, id, "Task no longer exists");
+  const weekly = cur.schedule === "week";
   await commit({
     ...d,
     tasks: patch(d.tasks, byId(id), (t) => ({
       ...t,
-      scheduled_date: v.scheduled_date,
-      scheduled_time: time === undefined ? t.scheduled_time : v.scheduled_time,
+      scheduled_date: weekly ? weekBounds(v.scheduled_date, d.settings.week_starts_on).start : v.scheduled_date,
+      scheduled_time: weekly ? null : time === undefined ? t.scheduled_time : v.scheduled_time,
       updated_at: now(),
     })),
   });
@@ -400,11 +446,19 @@ export async function updateResource(id: string, input: ResourceInput) {
   });
 }
 
-/** Tasks that use it are kept and unlinked. */
+/** Tasks and goals that use it are kept and unlinked. */
 export async function deleteResource(id: string) {
   const d = get();
+  const uses = (g: { resource_ids: string[] }) => g.resource_ids.includes(id);
+  const drop = <G extends { resource_ids: string[] }>(g: G): G => ({
+    ...g,
+    resource_ids: g.resource_ids.filter((x) => x !== id),
+    updated_at: now(),
+  });
   await commit({
     ...d,
+    monthlyGoals: patch(d.monthlyGoals, uses, drop),
+    weeklyGoals: patch(d.weeklyGoals, uses, drop),
     resources: d.resources.filter((r) => r.id !== id),
     tasks: patch(d.tasks, (t) => t.resource_id === id, (t) => ({ ...t, resource_id: null, updated_at: now() })),
   });
@@ -460,10 +514,16 @@ function withoutSample(d: AppData): AppData {
   );
   const weeklyGoals = patch(
     d.weeklyGoals.filter((w) => !w.is_sample),
-    (w) => gone.has(w.monthly_goal_id!),
-    (w) => ({ ...w, monthly_goal_id: null, updated_at: t0 }),
+    (w) => gone.has(w.monthly_goal_id!) || linksGone(w),
+    (w) => unlink({ ...w, monthly_goal_id: gone.has(w.monthly_goal_id!) ? null : w.monthly_goal_id }),
   );
-  const monthlyGoals = d.monthlyGoals.filter((m) => !m.is_sample);
+  const linksGone = (g: { resource_ids: string[] }) => g.resource_ids.some((r) => gone.has(r));
+  const unlink = <G extends { resource_ids: string[] }>(g: G): G => ({
+    ...g,
+    resource_ids: g.resource_ids.filter((r) => !gone.has(r)),
+    updated_at: t0,
+  });
+  const monthlyGoals = patch(d.monthlyGoals.filter((m) => !m.is_sample), linksGone, unlink);
   const resources = d.resources.filter((r) => !r.is_sample);
   const used = new Set([...tasks, ...weeklyGoals, ...monthlyGoals].map((x) => x.main_goal_id));
   for (const r of resources) if (r.main_goal_id) used.add(r.main_goal_id);
@@ -528,6 +588,8 @@ export async function importData(raw: unknown): Promise<{ tasks: number; goals: 
   }
   for (const r of data.resources)
     if (r.main_goal_id && !mainIds.has(r.main_goal_id)) throw new InputError(`Resource "${r.title}" links to a missing goal`);
+  data.monthlyGoals = data.monthlyGoals.map((g) => ({ ...g, resource_ids: existingResources(data, g.resource_ids) }));
+  data.weeklyGoals = data.weeklyGoals.map((g) => ({ ...g, resource_ids: existingResources(data, g.resource_ids) }));
 
   await commitAll(fromItems(toItems(data)).data);
   return { tasks: data.tasks.length, goals: data.mainGoals.length };

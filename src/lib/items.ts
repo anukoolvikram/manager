@@ -43,6 +43,12 @@ export function fromItems(items: Item[]): { data: AppData; seeded: boolean } {
       if (s.success) data.settings = s.data;
     } else if (it.kind === "meta") {
       seeded = Boolean(it.data.seeded);
+    } else if ((it.kind === "monthly" || it.kind === "weekly") && !Array.isArray(it.data.resource_ids)) {
+      // Goals saved before goal resources existed have none attached.
+      listFor[it.kind].push({ ...it.data, resource_ids: [] });
+    } else if (it.kind === "task" && it.data.schedule === undefined) {
+      // Tasks saved before weekly tasks existed are day tasks.
+      listFor.task.push({ ...it.data, schedule: "day" });
     } else {
       listFor[it.kind]?.push(it.data);
     }

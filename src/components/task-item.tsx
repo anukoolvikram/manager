@@ -20,7 +20,7 @@ import { useStore, useToday } from "@/lib/store";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import * as repo from "@/lib/repo";
 import { ACCENTS } from "@/lib/accents";
-import { formatDate, formatTime, relativeDayLabel, shiftDate } from "@/lib/dates";
+import { formatDate, formatTime, relativeDayLabel, shiftDate, weekBounds } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import {
   DropdownMenu,
@@ -54,7 +54,7 @@ export function TaskItem({
   const [pending, setPending] = React.useState(false);
 
   const goal = mainGoals.find((g) => g.id === task.main_goal_id);
-  const weekly = task.weekly_goal_id ? weeklyGoals.find((w) => w.id === task.weekly_goal_id) : undefined;
+  const weeklyGoal = task.weekly_goal_id ? weeklyGoals.find((w) => w.id === task.weekly_goal_id) : undefined;
   const monthly = task.monthly_goal_id ? monthlyGoals.find((m) => m.id === task.monthly_goal_id) : undefined;
   const resource = task.resource_id ? resources.find((r) => r.id === task.resource_id) : undefined;
   const done = task.is_completed;
@@ -67,10 +67,13 @@ export function TaskItem({
     setPending(false);
   }
 
+  const weekly = task.schedule === "week";
+  const thisWeekStart = weekBounds(today, settings.week_starts_on).start;
+
   const move = (date: string, label: string) =>
     mutate(() => repo.rescheduleTask(task.id, date), `Moved to ${label}`);
 
-  const linkInput = (patch: Partial<Task>) =>
+  const update = (patch: Partial<Task>, message: string) =>
     mutate(
       () =>
         repo.updateTask(task.id, {
@@ -80,13 +83,15 @@ export function TaskItem({
           resource_id: task.resource_id,
           title: task.title,
           description: task.description,
+          schedule: task.schedule,
           scheduled_date: task.scheduled_date,
           scheduled_time: task.scheduled_time,
           priority: task.priority,
           ...patch,
         }),
-      "Link removed",
+      message,
     );
+  const linkInput = (patch: Partial<Task>) => update(patch, "Link removed");
 
   return (
     <div
@@ -146,10 +151,10 @@ export function TaskItem({
               {goal.title}
             </Link>
           )}
-          {weekly && (
-            <span className="inline-flex max-w-[16rem] items-center gap-1 truncate" title={`Weekly goal: ${weekly.title}`}>
+          {weeklyGoal && (
+            <span className="inline-flex max-w-[16rem] items-center gap-1 truncate" title={`Weekly goal: ${weeklyGoal.title}`}>
               <CalendarRange className="size-3 shrink-0" />
-              <span className="truncate">{weekly.title}</span>
+              <span className="truncate">{weeklyGoal.title}</span>
             </span>
           )}
           {monthly && (
@@ -199,19 +204,42 @@ export function TaskItem({
             <CalendarClock /> Reschedule
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {task.scheduled_date !== today && (
-            <DropdownMenuItem onClick={() => move(today, "today")}>
-              <ArrowRight /> Move to today
-            </DropdownMenuItem>
+          {weekly ? (
+            <>
+              {task.scheduled_date !== thisWeekStart && (
+                <DropdownMenuItem onClick={() => move(today, "this week")}>
+                  <ArrowRight /> Move to this week
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => move(shiftDate(task.scheduled_date, 7), "next week")}>
+                <ArrowRight /> Push 1 week
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => update({ schedule: "day", scheduled_date: today }, "Scheduled for today")}>
+                <CalendarDays /> Do it today
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <>
+              {task.scheduled_date !== today && (
+                <DropdownMenuItem onClick={() => move(today, "today")}>
+                  <ArrowRight /> Move to today
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => move(shiftDate(task.scheduled_date, 1), "next day")}>
+                <ArrowRight /> Push 1 day
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => move(shiftDate(task.scheduled_date, 7), "next week")}>
+                <ArrowRight /> Push 1 week
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => update({ schedule: "week", scheduled_time: null }, "Made a weekly task")}
+              >
+                <CalendarRange /> Any day that week
+              </DropdownMenuItem>
+            </>
           )}
-          <DropdownMenuItem onClick={() => move(shiftDate(task.scheduled_date, 1), "next day")}>
-            <ArrowRight /> Push 1 day
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => move(shiftDate(task.scheduled_date, 7), "next week")}>
-            <ArrowRight /> Push 1 week
-          </DropdownMenuItem>
-          {(weekly || monthly) && <DropdownMenuSeparator />}
-          {weekly && (
+          {(weeklyGoal || monthly) && <DropdownMenuSeparator />}
+          {weeklyGoal && (
             <DropdownMenuItem onClick={() => linkInput({ weekly_goal_id: null })}>
               <Link2Off /> Unlink weekly
             </DropdownMenuItem>

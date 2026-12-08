@@ -134,7 +134,9 @@ function SettingsPageContent() {
         <ul className="grid gap-2 text-sm text-muted-foreground">
           <li>Progress = tasks done ÷ tasks planned.</li>
           <li>Each task counts once toward its goal.</li>
-          <li>Marking a goal done doesn&apos;t complete its tasks.</li>
+          <li>Weekly tasks count toward the week and their goals, not toward a single day.</li>
+          <li>A weekly goal is done when all of its tasks are done. It can&apos;t be ticked off by hand.</li>
+          <li>Marking a monthly goal done doesn&apos;t complete its tasks.</li>
         </ul>
       </Section>
     </div>

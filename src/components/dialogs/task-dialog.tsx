@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useStore, useToday } from "@/lib/store";
 import * as repo from "@/lib/repo";
-import { isDateStr, isTimeStr } from "@/lib/dates";
+import { formatWeekRange, isDateStr, isTimeStr, shiftDate, weekBounds } from "@/lib/dates";
 import { byMonthDesc, byWeekDesc, monthShort, orderedMainGoals, weekShort } from "@/lib/selectors";
-import type { Priority, Task, TaskInput } from "@/lib/types";
+import type { Priority, Task, TaskInput, TaskSchedule } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, NONE, SimpleSelect, type Option } from "@/components/kit";
@@ -42,6 +42,7 @@ export function TaskDialog({
   const [title, setTitle] = React.useState(task?.title ?? defaults?.title ?? "");
   const [description, setDescription] = React.useState(task?.description ?? defaults?.description ?? "");
   const [mainGoalId, setMainGoalId] = React.useState(initialGoal);
+  const [schedule, setSchedule] = React.useState<TaskSchedule>(task?.schedule ?? defaults?.schedule ?? "day");
   const [date, setDate] = React.useState(task?.scheduled_date ?? defaults?.scheduled_date ?? today);
   const [time, setTime] = React.useState(task?.scheduled_time ?? defaults?.scheduled_time ?? "");
   const [monthlyId, setMonthlyId] = React.useState(task?.monthly_goal_id ?? defaults?.monthly_goal_id ?? "");
@@ -55,8 +56,15 @@ export function TaskDialog({
     .filter((m) => m.main_goal_id === mainGoalId && (m.status === "active" || m.id === monthlyId))
     .sort(byMonthDesc)
     .map((m) => ({ value: m.id, label: m.title, hint: monthShort(m) }));
+  // Weekly goals for the week this task falls in (plus the one already linked).
+  const taskWeek = isDateStr(date) ? weekBounds(date, settings.week_starts_on) : null;
   const weeklyOptions: Option[] = weeklyGoals
-    .filter((w) => w.main_goal_id === mainGoalId && (w.status === "active" || w.id === weeklyId))
+    .filter(
+      (w) =>
+        w.main_goal_id === mainGoalId &&
+        (w.id === weeklyId ||
+          (w.status === "active" && taskWeek !== null && w.week_start_date <= taskWeek.end && w.week_end_date >= taskWeek.start)),
+    )
     .sort(byWeekDesc)
     .map((w) => ({ value: w.id, label: w.title, hint: weekShort(w) }));
   const resourceOptions: Option[] = resources
@@ -79,14 +87,19 @@ export function TaskDialog({
     setWeeklyId(v);
     // Helpful default: inherit the weekly goal's monthly goal.
     const w = weeklyGoals.find((x) => x.id === v);
-    if (w?.monthly_goal_id && !monthlyId) setMonthlyId(w.monthly_goal_id);
+    // The weekly goal decides the monthly goal it belongs to.
+    if (w) setMonthlyId(w.monthly_goal_id ?? "");
+    // A weekly task linked to a weekly goal lands in that goal's week.
+    if (w && schedule === "week") setDate(w.week_start_date);
   }
+
+  const week = isDateStr(date) ? weekBounds(date, settings.week_starts_on) : null;
 
   async function submit(): Promise<boolean> {
     const e: Record<string, string> = {};
     if (!title.trim()) e.title = "Add a title";
     if (!isDateStr(date)) e.date = "Pick a date";
-    if (time && !isTimeStr(time)) e.time = "Pick a valid time";
+    if (schedule === "day" && time && !isTimeStr(time)) e.time = "Pick a valid time";
     if (!mainGoalId && selectable.length > 0) e.goal = "Choose a goal";
     setErrors(e);
     if (Object.keys(e).length) return false;
@@ -109,8 +122,9 @@ export function TaskDialog({
         resource_id: resourceId || null,
         title: title.trim(),
         description: description.trim(),
+        schedule,
         scheduled_date: date,
-        scheduled_time: time || null,
+        scheduled_time: schedule === "week" ? null : time || null,
         priority,
       };
       if (task) await repo.updateTask(task.id, input);
@@ -158,6 +172,51 @@ export function TaskDialog({
         ) : null}
       </Field>
 
+      <Field label="When">
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-input bg-input/30 p-1">
+          {(["day", "week"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              data-on={schedule === s}
+              aria-pressed={schedule === s}
+              onClick={() => setSchedule(s)}
+              className="rounded-md py-1 text-xs text-muted-foreground transition-colors hover:text-foreground data-[on=true]:bg-foreground/[0.08] data-[on=true]:text-foreground"
+            >
+              {s === "day" ? "On a day" : "Any day this week"}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      {schedule === "week" ? (
+        <Field label="Week" error={errors.date}>
+          <div className="flex h-9 items-center gap-1 rounded-lg border border-input px-1">
+            <button
+              type="button"
+              aria-label="Previous week"
+              onClick={() => setDate(shiftDate(week?.start ?? today, -7))}
+              className="rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <span className="flex-1 text-center text-sm tabular-nums">
+              {week ? formatWeekRange(week.start, week.end) : "Pick a week"}
+              {week && today >= week.start && today <= week.end ? (
+                <span className="ml-1.5 text-muted-foreground">· this week</span>
+              ) : null}
+            </span>
+            <button
+              type="button"
+              aria-label="Next week"
+              onClick={() => setDate(shiftDate(week?.start ?? today, 7))}
+              className="rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        </Field>
+      ) : (
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date" htmlFor="task-date" error={errors.date}>
           <Input
@@ -192,10 +251,14 @@ export function TaskDialog({
           </div>
         </Field>
       </div>
+      )}
 
       {mainGoalId ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Weekly goal">
+          <Field
+            label="Weekly goal"
+            hint={weeklyOptions.length === 0 ? "No weekly goals for this week" : undefined}
+          >
             <SimpleSelect
               value={weeklyId || NONE}
               onChange={changeWeekly}

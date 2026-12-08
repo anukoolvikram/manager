@@ -11,7 +11,7 @@ import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { mainGoalProgress } from "@/lib/progress";
 import { ACCENTS } from "@/lib/accents";
 import { monthLabel, formatWeekRange, parseDateStr, weekBounds } from "@/lib/dates";
-import { byMonthDesc, byWeekDesc, sortTasks } from "@/lib/selectors";
+import { byMonthDesc, byWeekDesc, sortTasks, taskDueDate } from "@/lib/selectors";
 import type { MainGoal, MonthlyGoal, WeeklyGoal } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -230,11 +230,11 @@ function Overview({
   const dialogs = useDialogs();
   const today = useToday();
   const goalTasks = tasks.filter((t) => t.main_goal_id === goal.id);
-  const upcoming = sortTasks(goalTasks.filter((t) => !t.is_completed && t.scheduled_date >= today))
+  const upcoming = sortTasks(goalTasks.filter((t) => !t.is_completed && taskDueDate(t) >= today))
     .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))
     .slice(0, 8);
   const overdue = goalTasks
-    .filter((t) => !t.is_completed && t.scheduled_date < today)
+    .filter((t) => !t.is_completed && taskDueDate(t) < today)
     .sort((a, b) => b.scheduled_date.localeCompare(a.scheduled_date));
   const recent = goalTasks
     .filter((t) => t.is_completed)

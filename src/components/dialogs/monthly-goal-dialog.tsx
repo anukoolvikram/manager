@@ -10,6 +10,7 @@ import type { MonthlyGoal } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, SimpleSelect } from "@/components/kit";
+import { ResourcePicker } from "@/components/goal-resources";
 import { FormDialog, type BaseDialogProps } from "./form-dialog";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -34,6 +35,7 @@ export function MonthlyGoalDialog({
   const [month, setMonth] = React.useState(String(goal?.month ?? today.getMonth() + 1));
   const [year, setYear] = React.useState(String(goal?.year ?? today.getFullYear()));
   const [target, setTarget] = React.useState(goal?.target_date ?? "");
+  const [resourceIds, setResourceIds] = React.useState<string[]>(goal?.resource_ids ?? []);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   async function submit() {
@@ -52,6 +54,7 @@ export function MonthlyGoalDialog({
       month: Number(month),
       year: y,
       target_date: target || null,
+      resource_ids: resourceIds,
     };
     const ok = await mutate(
       () => (goal ? repo.updateMonthlyGoal(goal.id, input) : repo.createMonthlyGoal(input)),
@@ -72,7 +75,10 @@ export function MonthlyGoalDialog({
       <Field label="Goal" error={errors.parent} hint={goal ? "Can't be changed" : undefined}>
         <SimpleSelect
           value={parent}
-          onChange={setParent}
+          onChange={(v) => {
+            setParent(v);
+            setResourceIds([]);
+          }}
           disabled={!!goal}
           options={goals.map((g) => ({ value: g.id, label: g.title }))}
           placeholder="Choose a goal"
@@ -110,15 +116,21 @@ export function MonthlyGoalDialog({
       <Field label="Target date" htmlFor="mg-target" error={errors.target}>
         <Input id="mg-target" type="date" value={target} onChange={(e) => setTarget(e.target.value)} className="h-9" />
       </Field>
-      <Field label="Notes" htmlFor="mg-desc">
+      <Field label="Description" htmlFor="mg-desc">
         <Textarea
           id="mg-desc"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
           maxLength={4000}
+          placeholder="What should be true by the end of the month?"
         />
       </Field>
+      {parent ? (
+        <Field label="Resources">
+          <ResourcePicker mainGoalId={parent} value={resourceIds} onChange={setResourceIds} />
+        </Field>
+      ) : null}
     </FormDialog>
   );
 }

@@ -11,8 +11,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = z.string().regex(UUID, "Invalid id");
 const dateStr = z.string().refine(isDateStr, "Pick a valid date");
 const timeStr = z.string().refine(isTimeStr, "Pick a valid time");
+const resourceIds = z.array(id).max(30, "Attach at most 30 resources");
 
 export const accentSchema = z.enum(["indigo", "teal", "amber", "rose", "violet", "slate"]);
+export const scheduleSchema = z.enum(["day", "week"]);
 export const prioritySchema = z.enum(["none", "low", "medium", "high"]);
 
 export const mainGoalInputSchema = z.object({
@@ -29,6 +31,7 @@ export const monthlyGoalInputSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int().min(2000).max(2100),
   target_date: dateStr.nullable(),
+  resource_ids: resourceIds,
 });
 
 export const weeklyGoalInputSchema = z.object({
@@ -37,6 +40,7 @@ export const weeklyGoalInputSchema = z.object({
   title,
   description,
   week_start_date: dateStr,
+  resource_ids: resourceIds,
 });
 
 export const taskInputSchema = z.object({
@@ -46,6 +50,7 @@ export const taskInputSchema = z.object({
   resource_id: id.nullable(),
   title,
   description,
+  schedule: scheduleSchema,
   scheduled_date: dateStr,
   scheduled_time: timeStr.nullable(),
   priority: prioritySchema,
@@ -100,6 +105,7 @@ export const exportSchema = z.object({
         month: z.number().int().min(1).max(12),
         year: z.number().int(),
         target_date: dateStr.nullable(),
+        resource_ids: resourceIds.default([]),
         status: z.enum(["active", "completed"]),
       }),
     ),
@@ -112,6 +118,7 @@ export const exportSchema = z.object({
         description,
         week_start_date: dateStr,
         week_end_date: dateStr,
+        resource_ids: resourceIds.default([]),
         status: z.enum(["active", "completed"]),
       }),
     ),
@@ -124,6 +131,7 @@ export const exportSchema = z.object({
         resource_id: id.nullable(),
         title,
         description,
+        schedule: scheduleSchema.default("day"),
         scheduled_date: dateStr,
         scheduled_time: timeStr.nullable(),
         priority: prioritySchema,

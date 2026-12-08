@@ -1,7 +1,8 @@
 // Progress calculation — pure functions over tasks.
 //
 // Method (documented in Settings → "How progress works"):
-//   Daily    = completed tasks scheduled that day / tasks scheduled that day
+//   Daily    = completed day tasks scheduled that day / day tasks scheduled that day
+//              (weekly tasks are not tied to a day, so they are left out)
 //   Weekly   = completed tasks linked to the weekly goal / tasks linked to it
 //   Monthly  = completed tasks linked to the monthly goal / tasks linked to it
 //   Main     = completed tasks whose main_goal_id is the goal / all such tasks
@@ -35,7 +36,7 @@ export function progressOf(tasks: readonly Task[]): Progress {
 }
 
 export const dailyProgress = (tasks: readonly Task[], date: string) =>
-  progressOf(tasks.filter((t) => t.scheduled_date === date));
+  progressOf(tasks.filter((t) => t.schedule === "day" && t.scheduled_date === date));
 
 export const weeklyGoalProgress = (tasks: readonly Task[], weeklyGoalId: string) =>
   progressOf(tasks.filter((t) => t.weekly_goal_id === weeklyGoalId));

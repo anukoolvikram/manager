@@ -10,6 +10,8 @@ export type TimeStr = string; // HH:mm
 export type GoalStatus = "active" | "completed" | "archived";
 export type SubGoalStatus = "active" | "completed";
 export type Priority = "none" | "low" | "medium" | "high";
+/** "day": due on scheduled_date. "week": due any day of the week starting scheduled_date. */
+export type TaskSchedule = "day" | "week";
 export type Accent = "indigo" | "teal" | "amber" | "rose" | "violet" | "slate";
 
 export interface MainGoal {
@@ -32,6 +34,8 @@ export interface MonthlyGoal {
   month: number; // 1-12
   year: number;
   target_date: DateStr | null;
+  /** Resources to use for this goal, shown under its description. */
+  resource_ids: ID[];
   status: SubGoalStatus;
   is_sample: boolean;
   created_at: string;
@@ -46,6 +50,8 @@ export interface WeeklyGoal {
   description: string;
   week_start_date: DateStr;
   week_end_date: DateStr;
+  /** Resources to use for this goal, shown under its description. */
+  resource_ids: ID[];
   status: SubGoalStatus;
   is_sample: boolean;
   created_at: string;
@@ -60,6 +66,8 @@ export interface Task {
   resource_id: ID | null;
   title: string;
   description: string;
+  schedule: TaskSchedule;
+  /** The day for "day" tasks; the first day of the week for "week" tasks. */
   scheduled_date: DateStr;
   scheduled_time: TimeStr | null;
   priority: Priority;
@@ -119,11 +127,11 @@ export type MainGoalInput = Pick<MainGoal, "title" | "description" | "accent"> &
 };
 export type MonthlyGoalInput = Pick<
   MonthlyGoal,
-  "main_goal_id" | "title" | "description" | "month" | "year" | "target_date"
+  "main_goal_id" | "title" | "description" | "month" | "year" | "target_date" | "resource_ids"
 >;
 export type WeeklyGoalInput = Pick<
   WeeklyGoal,
-  "main_goal_id" | "monthly_goal_id" | "title" | "description" | "week_start_date"
+  "main_goal_id" | "monthly_goal_id" | "title" | "description" | "week_start_date" | "resource_ids"
 >;
 export type TaskInput = Pick<
   Task,
@@ -133,6 +141,7 @@ export type TaskInput = Pick<
   | "resource_id"
   | "title"
   | "description"
+  | "schedule"
   | "scheduled_date"
   | "scheduled_time"
   | "priority"

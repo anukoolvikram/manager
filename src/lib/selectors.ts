@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { formatWeekRange } from "./dates";
+import { formatWeekRange, shiftDate } from "./dates";
 import type { MainGoal, MonthlyGoal, Priority, Task, WeeklyGoal } from "./types";
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2, none: 3 };
@@ -44,4 +44,14 @@ export function groupTasksByGoal(tasks: readonly Task[], goals: readonly MainGoa
   return ordered
     .map((goal) => ({ goal, tasks: sortTasks(tasks.filter((t) => t.main_goal_id === goal.id)) }))
     .filter((g) => g.tasks.length > 0);
+}
+
+/** Last day a task can be done on time: its day, or the last day of its week. */
+export function taskDueDate(t: Task): string {
+  return t.schedule === "week" ? shiftDate(t.scheduled_date, 6) : t.scheduled_date;
+}
+
+/** Weekly tasks for the week [start, end]. */
+export function weekTasksIn(tasks: readonly Task[], start: string, end: string): Task[] {
+  return tasks.filter((t) => t.schedule === "week" && t.scheduled_date >= start && t.scheduled_date <= end);
 }

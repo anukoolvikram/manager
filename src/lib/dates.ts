@@ -82,3 +82,20 @@ export function greeting(d = new Date()): string {
   if (h < 17) return "Good afternoon";
   return "Good evening";
 }
+
+/**
+ * Weeks around `anchor` for a week picker: `before` weeks back and `after`
+ * weeks ahead, each as its start and end date.
+ */
+export function weekOptions(
+  anchor: DateStr,
+  weekStartsOn: 0 | 1,
+  before = 8,
+  after = 30,
+): { start: DateStr; end: DateStr }[] {
+  const first = weekBounds(anchor, weekStartsOn).start;
+  return Array.from({ length: before + after + 1 }, (_, i) => {
+    const start = shiftDate(first, (i - before) * 7);
+    return { start, end: shiftDate(start, 6) };
+  });
+}

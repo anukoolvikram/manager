@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  CalendarPlus,
   CheckCircle2,
   ChevronDown,
   CircleDashed,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ProgressBar, ProgressLabel, SampleTag } from "@/components/kit";
 import { TaskList } from "@/components/task-item";
+import { ResourceLinks } from "@/components/goal-resources";
 import { cn } from "@/lib/utils";
 
 type Props =
@@ -64,17 +66,23 @@ export function SubGoalCard(props: Props) {
     defaultDate = today >= first && today <= last ? today : first;
   }
 
+  // Monthly goals are ticked off by hand; weekly goals complete through their tasks.
+  const manual = kind === "monthly";
   const setStatus = (s: "active" | "completed") =>
-    mutate(
-      () => (kind === "weekly" ? repo.setWeeklyGoalStatus(goal.id, s) : repo.setMonthlyGoalStatus(goal.id, s)),
-      s === "completed" ? "Goal done" : "Goal reopened",
-    );
+    mutate(() => repo.setMonthlyGoalStatus(goal.id, s), s === "completed" ? "Goal done" : "Goal reopened");
+  const autoHint = completed
+    ? "Done: all its tasks are complete"
+    : progress.total === 0
+      ? "Add tasks; this goal completes when they're all done"
+      : `Completes when all ${progress.total} tasks are done`;
 
   const addTask = () =>
     dialogs.openTask({
       defaults: {
         main_goal_id: goal.main_goal_id,
-        scheduled_date: defaultDate,
+        // Tasks for a weekly goal are usually "sometime this week".
+        schedule: kind === "weekly" ? "week" : "day",
+        scheduled_date: kind === "weekly" ? (goal as WeeklyGoal).week_start_date : defaultDate,
         weekly_goal_id: kind === "weekly" ? goal.id : null,
         monthly_goal_id: kind === "monthly" ? goal.id : (goal as WeeklyGoal).monthly_goal_id,
       },
@@ -83,18 +91,29 @@ export function SubGoalCard(props: Props) {
   return (
     <div className={cn("rounded-xl border border-border bg-card", compact ? "p-3" : "p-4")}>
       <div className="flex items-start gap-3">
-        <button
-          type="button"
-          onClick={() => setStatus(completed ? "active" : "completed")}
-          aria-label={completed ? "Reopen" : "Mark done"}
-          title={completed ? "Reopen" : "Mark done"}
-          className={cn("mt-0.5 shrink-0 transition-colors", completed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground hover:text-foreground")}
-        >
-          {completed ? <CheckCircle2 className="size-[18px]" /> : <CircleDashed className="size-[18px]" />}
-        </button>
+        {manual ? (
+          <button
+            type="button"
+            onClick={() => setStatus(completed ? "active" : "completed")}
+            aria-label={completed ? "Reopen" : "Mark done"}
+            title={completed ? "Reopen" : "Mark done"}
+            className={cn("mt-0.5 shrink-0 transition-colors", completed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground hover:text-foreground")}
+          >
+            {completed ? <CheckCircle2 className="size-[18px]" /> : <CircleDashed className="size-[18px]" />}
+          </button>
+        ) : (
+          <span
+            role="img"
+            aria-label={autoHint}
+            title={autoHint}
+            className={cn("mt-0.5 shrink-0", completed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground/60")}
+          >
+            {completed ? <CheckCircle2 className="size-[18px]" /> : <CircleDashed className="size-[18px]" />}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={cn("text-sm font-medium", completed && "text-muted-foreground")}>{goal.title}</span>
+            <span className={cn("text-sm font-medium break-words", completed && "text-muted-foreground")}>{goal.title}</span>
             {completed && (
               <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                 Done
@@ -110,8 +129,9 @@ export function SubGoalCard(props: Props) {
             {kind === "weekly" && parentMonthly ? ` · ${parentMonthly.title}` : ""}
           </p>
           {!compact && goal.description ? (
-            <p className="mt-2 text-sm text-muted-foreground">{goal.description}</p>
+            <p className="mt-2 text-sm break-words whitespace-pre-line text-muted-foreground">{goal.description}</p>
           ) : null}
+          <ResourceLinks ids={goal.resource_ids} className="mt-2" />
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -123,6 +143,22 @@ export function SubGoalCard(props: Props) {
             <DropdownMenuItem onClick={addTask}>
               <Plus /> Add task
             </DropdownMenuItem>
+            {kind === "monthly" && (
+              <DropdownMenuItem
+                onClick={() => {
+                  const m = goal as MonthlyGoal;
+                  const first = toDateStr(new Date(m.year, m.month - 1, 1));
+                  const last = toDateStr(new Date(m.year, m.month, 0));
+                  dialogs.openWeeklyGoal({
+                    mainGoalId: m.main_goal_id,
+                    monthlyGoalId: m.id,
+                    date: today >= first && today <= last ? today : first,
+                  });
+                }}
+              >
+                <CalendarPlus /> Add weekly goal
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={() =>
                 kind === "weekly"
@@ -132,9 +168,11 @@ export function SubGoalCard(props: Props) {
             >
               <Pencil /> Edit
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setStatus(completed ? "active" : "completed")}>
-              {completed ? <RotateCcw /> : <CheckCircle2 />} {completed ? "Reopen" : "Mark done"}
-            </DropdownMenuItem>
+            {manual && (
+              <DropdownMenuItem onClick={() => setStatus(completed ? "active" : "completed")}>
+                {completed ? <RotateCcw /> : <CheckCircle2 />} {completed ? "Reopen" : "Mark done"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
@@ -159,7 +197,9 @@ export function SubGoalCard(props: Props) {
 
       <div className="mt-3">
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">Progress</span>
+          <span className="text-xs text-muted-foreground">
+            {kind === "weekly" && !completed && progress.total === 0 ? "Break it into tasks to make progress" : "Progress"}
+          </span>
           <ProgressLabel progress={progress} />
         </div>
         <ProgressBar progress={progress} accent={accent} size="sm" />

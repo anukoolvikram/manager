@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -295,16 +296,18 @@ function QuickAdd({ pathname }: { pathname: string }) {
           <Plus className="size-5" strokeWidth={2.5} />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" sideOffset={10} className="w-52">
-          <DropdownMenuLabel>Create</DropdownMenuLabel>
-          <DropdownMenuItem onClick={newTask}>
-            <CheckSquare /> Task
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => dialogs.openWeeklyGoal({ mainGoalId: goalId, date: dateForTask })}>
-            <CalendarRange /> Weekly goal
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => dialogs.openMonthlyGoal({ mainGoalId: goalId })}>
-            <CalendarDays /> Monthly goal
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Create</DropdownMenuLabel>
+            <DropdownMenuItem onClick={newTask}>
+              <CheckSquare /> Task
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => dialogs.openWeeklyGoal({ mainGoalId: goalId, date: dateForTask })}>
+              <CalendarRange /> Weekly goal
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => dialogs.openMonthlyGoal({ mainGoalId: goalId })}>
+              <CalendarDays /> Monthly goal
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => dialogs.openMainGoal()}>
             <Flag /> Main goal

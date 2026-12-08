@@ -13,7 +13,7 @@ import { formatDate, parseDateStr, relativeDayLabel, toDateStr, weekDays } from 
 import { orderedMainGoals } from "@/lib/selectors";
 import { Button } from "@/components/ui/button";
 import { Card, PageHeader, ProgressLabel } from "@/components/kit";
-import { DayTasks } from "@/components/day-tasks";
+import { DayTasks, WeekTasks } from "@/components/day-tasks";
 import { cn } from "@/lib/utils";
 
 function CalendarPageContent() {
@@ -39,6 +39,7 @@ function CalendarPageContent() {
   const byDate = React.useMemo(() => {
     const m = new Map<string, { accents: Set<string>; total: number; done: number }>();
     for (const t of tasks) {
+      if (t.schedule !== "day") continue; // weekly tasks show under "Week" instead
       const e = m.get(t.scheduled_date) ?? { accents: new Set(), total: 0, done: 0 };
       const g = goalById.get(t.main_goal_id);
       if (g) e.accents.add(g.id);
@@ -152,6 +153,9 @@ function CalendarPageContent() {
             </Button>
           </div>
           <DayTasks date={selectedDate} />
+          <div className="mt-8">
+            <WeekTasks date={selectedDate} />
+          </div>
         </section>
       </div>
     </div>
