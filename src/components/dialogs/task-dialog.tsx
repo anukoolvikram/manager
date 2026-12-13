@@ -157,6 +157,17 @@ export function TaskDialog({
         />
       </Field>
 
+      <Field label="Description" htmlFor="task-desc">
+        <Textarea
+          id="task-desc"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="What does this task involve?"
+          rows={3}
+          maxLength={4000}
+        />
+      </Field>
+
       <Field
         label="Goal"
         error={errors.goal}
@@ -217,7 +228,7 @@ export function TaskDialog({
           </div>
         </Field>
       ) : (
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Date" htmlFor="task-date" error={errors.date}>
           <Input
             id="task-date"
@@ -254,66 +265,65 @@ export function TaskDialog({
       )}
 
       {mainGoalId ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <details className="group rounded-lg border border-border px-3 py-2" open={!task}>
+          <summary className="cursor-pointer list-none text-sm font-medium marker:hidden">
+            <span className="flex items-center justify-between">More options<span className="text-xs font-normal text-muted-foreground group-open:hidden">Goals, priority, resource</span></span>
+          </summary>
+          <div className="mt-3 grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
             label="Weekly goal"
-            hint={weeklyOptions.length === 0 ? "No weekly goals for this week" : undefined}
+            hint={weeklyOptions.length === 0 ? "No goals" : undefined}
           >
-            <SimpleSelect
-              value={weeklyId || NONE}
-              onChange={changeWeekly}
-              options={withNone(weeklyOptions, "None")}
-            />
+            <div className="min-w-0 w-full">
+              <SimpleSelect
+                value={weeklyId || NONE}
+                onChange={changeWeekly}
+                options={withNone(weeklyOptions, "None")}
+              />
+            </div>
           </Field>
-          <Field label="Monthly goal">
-            <SimpleSelect
-              value={monthlyId || NONE}
-              onChange={(v) => setMonthlyId(v === NONE ? "" : v)}
-              options={withNone(monthlyOptions, "None")}
-            />
+
+          <Field
+            label="Monthly goal"
+            hint={monthlyOptions.length === 0 ? "No goals" : undefined}
+          >
+            <div className="min-w-0 w-full">
+              <SimpleSelect
+                value={monthlyId || NONE}
+                onChange={(v) => setMonthlyId(v === NONE ? "" : v)}
+                options={withNone(monthlyOptions, "None")}
+              />
+            </div>
           </Field>
         </div>
-      ) : null}
-
-      {settings.show_priority ? (
-        <Field label="Priority">
-          <div className="grid grid-cols-4 gap-1 rounded-lg border border-input bg-input/30 p-1">
-            {PRIORITIES.map((p) => (
-              <button
-                key={p.value}
-                type="button"
-                data-on={priority === p.value}
-                onClick={() => setPriority(p.value)}
-                className={cn(
-                  "rounded-md py-1 text-xs text-muted-foreground transition-colors hover:text-foreground data-[on=true]:bg-foreground/[0.08] data-[on=true]:text-foreground",
-                  p.cls,
-                )}
-              >
-                {p.label}
-              </button>
-            ))}
+          {settings.show_priority ? (
+            <Field label="Priority">
+              <div className="grid grid-cols-4 gap-1 rounded-lg border border-input bg-input/30 p-1">
+                {PRIORITIES.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    data-on={priority === p.value}
+                    onClick={() => setPriority(p.value)}
+                    className={cn("min-w-0 rounded-md py-1 text-xs text-muted-foreground transition-colors hover:text-foreground data-[on=true]:bg-foreground/[0.08] data-[on=true]:text-foreground", p.cls)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          ) : null}
+          <Field label="Resource">
+            <SimpleSelect
+              value={resourceId || NONE}
+              onChange={(v) => setResourceId(v === NONE ? "" : v)}
+              options={withNone(resourceOptions, "None")}
+            />
+          </Field>
           </div>
-        </Field>
+        </details>
       ) : null}
-
-      <Field label="Resource">
-        <SimpleSelect
-          value={resourceId || NONE}
-          onChange={(v) => setResourceId(v === NONE ? "" : v)}
-          options={withNone(resourceOptions, "None")}
-        />
-      </Field>
-
-      <Field label="Notes" htmlFor="task-desc">
-        <Textarea
-          id="task-desc"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Optional"
-          rows={3}
-          maxLength={4000}
-        />
-      </Field>
     </FormDialog>
   );
 }

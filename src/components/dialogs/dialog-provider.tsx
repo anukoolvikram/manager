@@ -6,6 +6,7 @@
 import * as React from "react";
 import type { MainGoal, MonthlyGoal, Resource, Task, TaskInput, WeeklyGoal } from "@/lib/types";
 import { TaskDialog } from "./task-dialog";
+import { TaskDetailDialog } from "./task-detail-dialog";
 import { MainGoalDialog } from "./main-goal-dialog";
 import { MonthlyGoalDialog } from "./monthly-goal-dialog";
 import { WeeklyGoalDialog } from "./weekly-goal-dialog";
@@ -33,6 +34,7 @@ export interface ResourceDialogArgs {
 
 type DialogState =
   | { kind: "task"; args: TaskDialogArgs }
+  | { kind: "task-detail"; task: Task }
   | { kind: "main"; args: { goal?: MainGoal } }
   | { kind: "monthly"; args: MonthlyDialogArgs }
   | { kind: "weekly"; args: WeeklyDialogArgs }
@@ -41,6 +43,7 @@ type DialogState =
 
 interface DialogApi {
   openTask: (args?: TaskDialogArgs) => void;
+  viewTask: (task: Task) => void;
   openMainGoal: (goal?: MainGoal) => void;
   openMonthlyGoal: (args?: MonthlyDialogArgs) => void;
   openWeeklyGoal: (args?: WeeklyDialogArgs) => void;
@@ -66,6 +69,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const api = React.useMemo<DialogApi>(
     () => ({
       openTask: (args = {}) => show({ kind: "task", args }),
+      viewTask: (task) => show({ kind: "task-detail", task }),
       openMainGoal: (goal) => show({ kind: "main", args: { goal } }),
       openMonthlyGoal: (args = {}) => show({ kind: "monthly", args }),
       openWeeklyGoal: (args = {}) => show({ kind: "weekly", args }),
@@ -85,6 +89,15 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
       {children}
       {state?.kind === "task" && (
         <TaskDialog key={nonce} open={open} onOpenChange={setOpen} onDone={close} {...state.args} />
+      )}
+      {state?.kind === "task-detail" && (
+        <TaskDetailDialog
+          key={nonce}
+          open={open}
+          onOpenChange={setOpen}
+          task={state.task}
+          onEdit={() => show({ kind: "task", args: { task: state.task } })}
+        />
       )}
       {state?.kind === "main" && (
         <MainGoalDialog key={nonce} open={open} onOpenChange={setOpen} onDone={close} goal={state.args.goal} />

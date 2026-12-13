@@ -119,7 +119,7 @@ export function TaskItem({
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          onClick={() => dialogs.openTask({ task })}
+          onClick={() => dialogs.viewTask(task)}
           className={cn(
             "block w-full text-left text-sm leading-snug transition-colors",
             done ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground",
