@@ -5,7 +5,7 @@ import { ReadyGate } from "@/components/app-shell";
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, CalendarRange, ExternalLink, ListTodo, Plus, SearchX } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, CalendarRange, ExternalLink, ListTodo, Plus, SearchX } from "lucide-react";
 import { useStore, useToday } from "@/lib/store";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { mainGoalProgress } from "@/lib/progress";
@@ -48,11 +48,16 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
   const { tasks, monthlyGoals, weeklyGoals, settings } = useStore();
   const dialogs = useDialogs();
   const today = useToday();
-  const [tab, setTab] = React.useState<string>("overview");
+  const [tab, setTab] = React.useState<string>("monthly");
+  const [sortDirection, setSortDirection] = React.useState<"desc" | "asc">("asc");
 
   const progress = mainGoalProgress(tasks, goal.id);
-  const monthly = monthlyGoals.filter((m) => m.main_goal_id === goal.id).sort(byMonthDesc);
-  const weekly = weeklyGoals.filter((w) => w.main_goal_id === goal.id).sort(byWeekDesc);
+  const monthly = monthlyGoals
+    .filter((m) => m.main_goal_id === goal.id)
+    .sort(sortDirection === "desc" ? byMonthDesc : (a, b) => byMonthDesc(b, a));
+  const weekly = weeklyGoals
+    .filter((w) => w.main_goal_id === goal.id)
+    .sort(sortDirection === "desc" ? byWeekDesc : (a, b) => byWeekDesc(b, a));
   const goalTasks = tasks.filter((t) => t.main_goal_id === goal.id);
   const { start, end } = weekBounds(today, settings.week_starts_on);
   const t = parseDateStr(today);
@@ -104,17 +109,31 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
       </Card>
 
       <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="mt-6">
-        <TabsList variant="line" className="mb-4 h-9 w-full justify-start border-b border-border">
-          <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border">
+        <TabsList variant="line" className="h-9 justify-start">
+          {/* <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger> */}
           <TabsTrigger value="monthly" className="flex-none px-3">
-            Monthly <span className="text-xs opacity-60">{monthly.length}</span>
+            Monthly
           </TabsTrigger>
           <TabsTrigger value="weekly" className="flex-none px-3">
-            Weekly <span className="text-xs opacity-60">{weekly.length}</span>
+            Weekly 
           </TabsTrigger>
         </TabsList>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Sort goals ${sortDirection === "desc" ? "ascending" : "descending"} by period`}
+          title={`Currently ${sortDirection === "desc" ? "newest first" : "oldest first"}`}
+          onClick={() => setSortDirection((direction) => direction === "desc" ? "asc" : "desc")}
+        >
+          {sortDirection === "desc" ? <ArrowDown /> : <ArrowUp />}
+          {sortDirection === "desc" ? "Newest first" : "Oldest first"}
+        </Button>
+        </div>
 
-        <TabsContent value="overview" className="grid gap-8">
+        {/* Overview Tab */}
+        {/* <TabsContent value="overview" className="grid gap-8">
           <Overview
             goal={goal}
             thisMonth={thisMonth}
@@ -122,7 +141,7 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
             onSeeMonthly={() => setTab("monthly")}
             onSeeWeekly={() => setTab("weekly")}
           />
-        </TabsContent>
+        </TabsContent> */}
 
         <TabsContent value="monthly">
           <div className="mb-4 flex justify-end">
