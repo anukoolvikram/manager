@@ -49,16 +49,25 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
   const dialogs = useDialogs();
   const today = useToday();
   const [tab, setTab] = React.useState<string>("monthly");
+  const [subGoalView, setSubGoalView] = React.useState<"active" | "completed">("active");
   const [sortDirection, setSortDirection] = React.useState<"desc" | "asc">("asc");
 
   const progress = mainGoalProgress(tasks, goal.id);
+  const goalTasks = tasks.filter((t) => t.main_goal_id === goal.id);
   const monthly = monthlyGoals
     .filter((m) => m.main_goal_id === goal.id)
     .sort(sortDirection === "desc" ? byMonthDesc : (a, b) => byMonthDesc(b, a));
   const weekly = weeklyGoals
     .filter((w) => w.main_goal_id === goal.id)
     .sort(sortDirection === "desc" ? byWeekDesc : (a, b) => byWeekDesc(b, a));
-  const goalTasks = tasks.filter((t) => t.main_goal_id === goal.id);
+  const isTaskComplete = (id: string, kind: "monthly" | "weekly") => {
+    const linked = goalTasks.filter((task) => kind === "monthly" ? task.monthly_goal_id === id : task.weekly_goal_id === id);
+    return linked.length > 0 && linked.every((task) => task.is_completed);
+  };
+  const completedMonthly = monthly.filter((m) => m.status === "completed" || isTaskComplete(m.id, "monthly"));
+  const completedWeekly = weekly.filter((w) => w.status === "completed" || isTaskComplete(w.id, "weekly"));
+  const visibleMonthly = subGoalView === "completed" ? completedMonthly : monthly.filter((m) => !completedMonthly.includes(m));
+  const visibleWeekly = subGoalView === "completed" ? completedWeekly : weekly.filter((w) => !completedWeekly.includes(w));
   const { start, end } = weekBounds(today, settings.week_starts_on);
   const t = parseDateStr(today);
   const thisMonth = monthly.filter((m) => m.month === t.getMonth() + 1 && m.year === t.getFullYear());
@@ -144,20 +153,21 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
         </TabsContent> */}
 
         <TabsContent value="monthly">
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <SubGoalView value={subGoalView} onChange={setSubGoalView} activeCount={monthly.length - completedMonthly.length} completedCount={completedMonthly.length} />
             <Button onClick={() => dialogs.openMonthlyGoal({ mainGoalId: goal.id })}>
               <Plus /> Monthly goal
             </Button>
           </div>
-          {monthly.length === 0 ? (
+          {visibleMonthly.length === 0 ? (
             <EmptyState
               icon={<CalendarDays />}
-              title="No monthly goals"
-              description="Add one to focus your month."
+              title={subGoalView === "completed" ? "No completed monthly goals" : "No active monthly goals"}
+              description={subGoalView === "completed" ? "Completed goals will appear here." : "Add one to focus your month."}
             />
           ) : (
             <Grouped
-              items={monthly}
+              items={visibleMonthly}
               keyOf={(m) => `${m.year}-${m.month}`}
               labelOf={(m) => monthLabel(m.month, m.year)}
               render={(m) => <SubGoalCard key={m.id} kind="monthly" goal={m} accent={goal.accent} />}
@@ -166,20 +176,21 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
         </TabsContent>
 
         <TabsContent value="weekly">
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <SubGoalView value={subGoalView} onChange={setSubGoalView} activeCount={weekly.length - completedWeekly.length} completedCount={completedWeekly.length} />
             <Button onClick={() => dialogs.openWeeklyGoal({ mainGoalId: goal.id })}>
               <Plus /> Weekly goal
             </Button>
           </div>
-          {weekly.length === 0 ? (
+          {visibleWeekly.length === 0 ? (
             <EmptyState
               icon={<CalendarRange />}
-              title="No weekly goals"
-              description="Add one to focus your week."
+              title={subGoalView === "completed" ? "No completed weekly goals" : "No active weekly goals"}
+              description={subGoalView === "completed" ? "Completed goals will appear here." : "Add one to focus your week."}
             />
           ) : (
             <Grouped
-              items={weekly}
+              items={visibleWeekly}
               keyOf={(w) => w.week_start_date}
               labelOf={(w) =>
                 `${w.week_start_date <= today && w.week_end_date >= today ? "This week · " : ""}${formatWeekRange(w.week_start_date, w.week_end_date)}`
@@ -198,6 +209,41 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
     <div>
       <p className="text-lg font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function SubGoalView({
+  value,
+  onChange,
+  activeCount,
+  completedCount,
+}: {
+  value: "active" | "completed";
+  onChange: (value: "active" | "completed") => void;
+  activeCount: number;
+  completedCount: number;
+}) {
+  return (
+    <div className="flex gap-1" role="tablist" aria-label="Goal status">
+      {([
+        ["active", "Active", activeCount],
+        ["completed", "Completed", completedCount],
+      ] as const).map(([status, label, count]) => (
+        <button
+          key={status}
+          type="button"
+          role="tab"
+          aria-selected={value === status}
+          onClick={() => onChange(status)}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground",
+            value === status && "bg-foreground/[0.07] text-foreground",
+          )}
+        >
+          {label}<span className="ml-1.5 text-xs tabular-nums opacity-60">{count}</span>
+        </button>
+      ))}
     </div>
   );
 }

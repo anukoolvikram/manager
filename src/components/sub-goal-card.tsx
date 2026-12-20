@@ -48,7 +48,10 @@ export function SubGoalCard(props: Props) {
     tasks.filter((t) => (kind === "weekly" ? t.weekly_goal_id === goal.id : t.monthly_goal_id === goal.id)),
   );
   const progress = kind === "weekly" ? weeklyGoalProgress(tasks, goal.id) : monthlyGoalProgress(tasks, goal.id);
-  const completed = goal.status === "completed";
+  const completedByTasks = progress.total > 0 && progress.done === progress.total;
+  const completed =
+    goal.status === "completed" ||
+    (kind === "monthly" && completedByTasks);
 
   let period: string;
   let defaultDate: string;
@@ -67,7 +70,7 @@ export function SubGoalCard(props: Props) {
   }
 
   // Monthly goals are ticked off by hand; weekly goals complete through their tasks.
-  const manual = kind === "monthly";
+  const manual = kind === "monthly" && !completedByTasks;
   const setStatus = (s: "active" | "completed") =>
     mutate(() => repo.setMonthlyGoalStatus(goal.id, s), s === "completed" ? "Goal done" : "Goal reopened");
   const autoHint = completed

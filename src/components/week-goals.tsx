@@ -9,6 +9,7 @@ import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { ACCENTS } from "@/lib/accents";
 import { formatWeekRange, parseDateStr, toDateStr, weekBounds, weekDays } from "@/lib/dates";
 import { orderedMainGoals } from "@/lib/selectors";
+import { weeklyGoalProgress } from "@/lib/progress";
 import type { MainGoal } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { SubGoalCard } from "@/components/sub-goal-card";
@@ -110,11 +111,18 @@ function CategoryPage({ goal, start, end }: { goal: MainGoal; start: string; end
   const { weeklyGoals, tasks, settings } = useStore();
   const dialogs = useDialogs();
   const today = useToday();
+  const [showCompleted, setShowCompleted] = React.useState(false);
   const accent = ACCENTS[goal.accent];
 
-  const goalsThisWeek = weeklyGoals
+  const allGoalsThisWeek = weeklyGoals
     .filter((w) => w.main_goal_id === goal.id && w.week_start_date <= end && w.week_end_date >= start)
     .sort((a, b) => (a.status === b.status ? a.created_at.localeCompare(b.created_at) : a.status === "active" ? -1 : 1));
+  const isDone = (w: (typeof allGoalsThisWeek)[number]) => {
+    const progress = weeklyGoalProgress(tasks, w.id);
+    return w.status === "completed" || (progress.total > 0 && progress.done === progress.total);
+  };
+  const goalsThisWeek = allGoalsThisWeek.filter((w) => isDone(w) === showCompleted);
+  const completedCount = allGoalsThisWeek.filter(isDone).length;
 
   // Consistency: days this week with at least one finished task for the goal.
   const weekTasks = tasks.filter((t) => t.main_goal_id === goal.id && t.scheduled_date >= start && t.scheduled_date <= end);
@@ -149,10 +157,18 @@ function CategoryPage({ goal, start, end }: { goal: MainGoal; start: string; end
       </div>
 
       <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" className={!showCompleted ? "bg-foreground/[0.06]" : "text-muted-foreground"} onClick={() => setShowCompleted(false)}>
+            Active
+          </Button>
+          <Button variant="ghost" size="sm" className={showCompleted ? "bg-foreground/[0.06]" : "text-muted-foreground"} onClick={() => setShowCompleted(true)}>
+            Completed{completedCount > 0 ? ` · ${completedCount}` : ""}
+          </Button>
+        </div>
         {goalsThisWeek.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <CalendarRange className="size-5 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">No weekly goals for {goal.title} this week.</p>
+            <p className="text-sm text-muted-foreground">{showCompleted ? "No completed weekly goals." : `No weekly goals for ${goal.title} this week.`}</p>
           </div>
         ) : (
           goalsThisWeek.map((w) => <SubGoalCard key={w.id} kind="weekly" goal={w} accent={goal.accent} />)
