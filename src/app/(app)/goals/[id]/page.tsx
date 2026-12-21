@@ -48,7 +48,7 @@ function GoalDetail({ goal }: { goal: MainGoal }) {
   const { tasks, monthlyGoals, weeklyGoals, settings } = useStore();
   const dialogs = useDialogs();
   const today = useToday();
-  const [tab, setTab] = React.useState<string>("monthly");
+  const [tab, setTab] = React.useState<string>("weekly");
   const [subGoalView, setSubGoalView] = React.useState<"active" | "completed">("active");
   const [sortDirection, setSortDirection] = React.useState<"desc" | "asc">("asc");
 
